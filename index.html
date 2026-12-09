@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1554c0">
+<meta name="description" content="Produktionsrechner für Stückzahlen und Leistung">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Produktionsrechner</title>
+<style>
+:root{--blue:#1554c0;--blue2:#0b43a8;--ink:#172033;--muted:#667085;--line:#d8e0f0;--bg:#f3f6fc;--green:#13834b;--red:#c43b2c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(135deg,var(--blue2),#2472df);color:white;padding:22px 18px 20px;box-shadow:0 3px 12px #163c7a2a}
+header h1{font-size:23px;margin:0;font-weight:800}header p{margin:4px 0 0;opacity:.88;font-size:14px}
+main{max-width:680px;margin:auto;padding:16px 14px 40px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 4px 14px #1c3b7110}
+h2{font-size:17px;margin:0 0 12px}.types{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.type{border:1.5px solid var(--line);border-radius:13px;background:#fff;padding:13px 10px;text-align:left;min-height:84px;color:var(--ink);font:inherit;cursor:pointer}
+.type strong{display:block;font-size:15px}.type span{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.type.active{border:2px solid var(--blue);background:#edf4ff;color:#0b43a8;padding:12.5px 9.5px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:13px;color:#475467;font-weight:650;display:block;margin-bottom:6px}
+input{width:100%;border:1.5px solid #cbd5e5;border-radius:11px;padding:13px 12px;font:600 18px system-ui;color:var(--ink);background:white;min-width:0}
+input:focus,select:focus{outline:3px solid #1554c022;border-color:var(--blue)}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.primary{width:100%;border:0;border-radius:13px;padding:15px;background:var(--blue);color:white;font-size:18px;font-weight:750;margin-top:14px;cursor:pointer}
+.primary:active{background:var(--blue2)}
+.result-head{display:flex;align-items:center;gap:9px;color:var(--green);font-size:18px;font-weight:800;margin-bottom:12px}
+.metric{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f6}
+.metric:last-child{border:0}.metric span{color:#475467;font-size:14px}.metric b{font-size:20px;text-align:right}
+.big{font-size:30px!important;color:var(--blue)}
+.good{color:var(--green)}.bad{color:var(--red)}
+.progress{height:11px;background:#e8edf5;border-radius:20px;overflow:hidden;margin:12px 0 4px}.bar{height:100%;width:0;background:var(--green);border-radius:20px;transition:width .25s}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 2px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.secondary{border:1px solid var(--line);background:#f8faff;color:#344054;border-radius:10px;padding:10px 12px;font-weight:650;cursor:pointer}
+.history-item{padding:10px 0;border-bottom:1px solid #edf0f6;font-size:13px}.history-item:last-child{border:0}
+.history-item b{display:block;font-size:14px}.empty{color:var(--muted);font-size:13px}
+footer{text-align:center;color:#98a2b3;font-size:11px;padding:10px}
+@media(max-width:390px){.types{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>🏭 Produktionsrechner</h1><p>Normen &amp; Leistung · Schichtberechnung</p></header>
+<main>
+<section class="card">
+<h2>Gerätetyp wählen</h2>
+<div class="types" id="types">
+<button class="type active" data-rate="9" data-name="Festwasser"><strong>💧 Festwasser</strong><span>9 Stk. / Person</span></button>
+<button class="type" data-rate="9" data-name="Schwenkbare Schalterfront"><strong>↔ Schwenkbare Schalterfront</strong><span>9 Stk. / Person</span></button>
+<button class="type" data-rate="8" data-name="Camera Geräte"><strong>📷 Camera Geräte</strong><span>8 Stk. / Person</span></button>
+<button class="type" data-rate="10" data-name="SR Gerät"><strong>SR&nbsp; SR Gerät</strong><span>10 Stk. / Person</span></button>
+</div>
+</section>
+<section class="card">
+<h2>Schichtdaten</h2>
+<div class="fields">
+<div><label for="workers">Anzahl Mitarbeiter</label><input id="workers" type="number" min="1" step="1" value="3"></div>
+<div><label for="hours">Arbeitszeit (Stunden)</label><input id="hours" type="number" min="0.01" step="0.01" value="7.25"><div class="hint" id="minutes">= 435 Minuten</div></div>
+<div style="grid-column:1/-1"><label for="actual">Ist-Stück (tatsächlich produziert)</label><input id="actual" type="number" min="0" step="1" value="0"></div>
+</div>
+<button class="primary" id="calculate">Berechnen</button>
+</section>
+<section class="card" id="changeoverCard">
+<h2>⇄ Umstellung (Gerätetyp wechseln)</h2>
+<label style="display:flex;align-items:center;gap:9px;margin:0 0 12px;color:#172033">
+<input id="changeover" type="checkbox" style="width:20px;height:20px;accent-color:#1554c0">
+Umstellung während der Schicht aktivieren
+</label>
+<div id="changeoverFields" hidden>
+<div class="fields">
+<div><label for="fromType">Von</label><select id="fromType" style="width:100%;padding:12px;border:1.5px solid #cbd5e5;border-radius:11px;font:600 15px system-ui"><option>Festwasser</option><option>Schwenkbare Schalterfront</option><option>Camera Geräte</option><option>SR Gerät</option></select></div>
+<div><label for="toType">Auf</label><select id="toType" style="width:100%;padding:12px;border:1.5px solid #cbd5e5;border-radius:11px;font:600 15px system-ui"><option>Camera Geräte</option><option>Festwasser</option><option>Schwenkbare Schalterfront</option><option>SR Gerät</option></select></div>
+<div style="grid-column:1/-1"><label for="fromHours">Zeit vor der Umstellung (Stunden)</label><input id="fromHours" type="number" min="0" step="0.05" value="3.5"><div class="hint" id="toHoursHint">Danach verbleiben 3,75 Stunden für den neuen Gerätetyp.</div></div>
+</div>
+<p class="note">Die restliche Arbeitszeit wird automatisch dem zweiten Gerätetyp zugeordnet. Die Soll-Menge wird aus beiden Zeitabschnitten berechnet.</p>
+</div>
+</section>
+<section class="card" aria-live="polite">
+<div class="result-head">● Ergebnis</div>
+<div class="metric"><span>Norm pro Person</span><b id="perPerson">9,0 Stk.</b></div>
+<div class="metric"><span>Soll-Stück gesamt</span><b class="big" id="target">27,0 Stk.</b></div>
+<div class="metric"><span>Ist-Stück</span><b id="actualOut">0 Stk.</b></div>
+<div class="metric"><span>Differenz</span><b id="difference">−27,0 Stk.</b></div>
+<div class="metric"><span>Leistung</span><b id="performance">0,0 %</b></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="note" id="calculationNote">Basis: 7,25 Stunden = 435 Minuten. Norm wird proportional zur Arbeitszeit berechnet.</div>
+<div class="actions"><button class="secondary" id="save">Schicht speichern</button><button class="secondary" id="reset">Zurücksetzen</button></div>
+</section>
+<section class="card">
+<h2>Schichtverlauf</h2>
+<div id="history" class="empty">Noch keine gespeicherten Schichten.</div>
+<div class="actions"><button class="secondary" id="csv">CSV exportieren</button><button class="secondary" id="clearHistory">Verlauf löschen</button></div>
+</section>
+<footer>Produktionsrechner · Daten bleiben lokal auf diesem Gerät</footer>
+</main>
+<script>
+const BASE_HOURS=7.25;
+let selected={rate:9,name:"Festwasser"};
+const $=id=>document.getElementById(id);
+const fmt=(n,d=1)=>Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const RATES={"Festwasser":9,"Schwenkbare Schalterfront":9,"Camera Geräte":8,"SR Gerät":10};
+function read(){
+ const workers=Math.max(0,Number($('workers').value)||0);
+ const hours=Math.max(0,Number($('hours').value)||0);
+ const actual=Math.max(0,Number($('actual').value)||0);
+ let per=selected.rate*hours/BASE_HOURS;
+ let detail='';
+ if($('changeover').checked){
+   const from=$('fromType').value, to=$('toType').value;
+   const first=Math.min(hours,Math.max(0,Number($('fromHours').value)||0));
+   const second=Math.max(0,hours-first);
+   per=(RATES[from]*first+RATES[to]*second)/BASE_HOURS;
+   detail=`Umstellung: ${from} ${fmt(first,2)} h (${RATES[from]} Stk./Pers.) → ${to} ${fmt(second,2)} h (${RATES[to]} Stk./Pers.).`;
+ }
+ const target=per*workers;
+ const diff=actual-target;
+ const pct=target>0?actual/target*100:0;
+ return {workers,hours,actual,per,target,diff,pct,detail};
+}
+function calculate(){
+ const r=read(), valid=r.workers>0&&r.hours>0;
+ $('minutes').textContent='= '+fmt(r.hours*60,0)+' Minuten';
+ $('perPerson').textContent=fmt(r.per)+' Stk.';
+ $('target').textContent=fmt(r.target)+' Stk.';
+ $('actualOut').textContent=fmt(r.actual,0)+' Stk.';
+ $('difference').textContent=(r.diff<0?'−':'+')+fmt(Math.abs(r.diff))+' Stk.';
+ $('difference').className=r.diff>=0?'good':'bad';
+ $('performance').textContent=fmt(r.pct)+' %';
+ $('performance').className=r.pct>=100?'good':(r.pct>=90?'':'bad');
+ $('bar').style.width=Math.min(100,Math.max(0,r.pct))+'%';
+ $('bar').style.background=r.pct>=100?'#13834b':r.pct>=90?'#d18b16':'#c43b2c';
+ $('calculationNote').textContent=valid
+ ? (r.detail ? `${r.detail} Gesamt-Soll für ${r.workers} Mitarbeiter: ${fmt(r.target)} Stück.` : `${selected.name}: ${selected.rate} Stk. je Person bei 7,25 h × ${fmt(r.hours/BASE_HOURS,3)} Zeitfaktor × ${r.workers} Mitarbeiter.`)
+ : 'Bitte Mitarbeiterzahl und Arbeitszeit größer als 0 eingeben.';
+ if($('changeover').checked){
+   const rest=Math.max(0,r.hours-Math.max(0,Number($('fromHours').value)||0));
+   $('toHoursHint').textContent=`Danach verbleiben ${fmt(rest,2)} Stunden für den neuen Gerätetyp.`;
+ }
+}
+document.querySelectorAll('.type').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.type').forEach(x=>x.classList.remove('active'));
+ btn.classList.add('active');selected={rate:Number(btn.dataset.rate),name:btn.dataset.name};calculate();
+}));
+$('changeover').addEventListener('change',()=>{
+ $('changeoverFields').hidden=!$('changeover').checked;calculate();
+});
+['fromType','toType','fromHours'].forEach(id=>$(id).addEventListener('input',calculate));
+['fromType','toType'].forEach(id=>$(id).addEventListener('change',calculate));
+['workers','hours','actual'].forEach(id=>$(id).addEventListener('input',calculate));
+$('calculate').addEventListener('click',calculate);
+$('reset').addEventListener('click',()=>{$('actual').value=0;calculate()});
+function getHistory(){try{return JSON.parse(localStorage.getItem('prod-history')||'[]')}catch(e){return[]}}
+function renderHistory(){
+ const h=getHistory();
+ $('history').className=h.length?'':'empty';
+ $('history').innerHTML=h.length?h.slice().reverse().map(x=>`<div class="history-item"><b>${escapeHtml(x.type)} · ${fmt(x.performance)} %</b>${escapeHtml(x.date)} — ${x.workers} MA · ${fmt(x.hours,2)} h · Soll ${fmt(x.target)} / Ist ${x.actual}</div>`).join(''):'Noch keine gespeicherten Schichten.';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('save').addEventListener('click',()=>{
+ const r=read();if(!r.workers||!r.hours){alert('Bitte Mitarbeiterzahl und Arbeitszeit eingeben.');return}
+ const h=getHistory();h.push({type:(r.detail?`${$('fromType').value} → ${$('toType').value}`:selected.name),workers:r.workers,hours:r.hours,actual:r.actual,target:r.target,performance:r.pct,date:new Date().toLocaleString('de-DE')});
+ localStorage.setItem('prod-history',JSON.stringify(h));renderHistory();
+});
+$('clearHistory').addEventListener('click',()=>{if(confirm('Gesamten Verlauf löschen?')){localStorage.removeItem('prod-history');renderHistory()}});
+$('csv').addEventListener('click',()=>{
+ const h=getHistory();if(!h.length){alert('Keine gespeicherten Schichten.');return}
+ const rows=[['Datum','Gerätetyp','Mitarbeiter','Stunden','Soll','Ist','Leistung %'],...h.map(x=>[x.date,x.type,x.workers,x.hours,x.target,x.actual,x.performance])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='produktionsverlauf.csv';a.click();URL.revokeObjectURL(a.href);
+});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+renderHistory();calculate();
+</script>
+</body></html>
